@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Break Fast — Chicago Sunset Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --sky-deep: #0d1b3e;
+    --sky-mid: #1e3a6e;
+    --horizon: #c9501f;
+    --ember: #e87833;
+    --gold: #f5c842;
+    --cream: #fdf6e8;
+    --text-primary: #fdf6e8;
+    --text-muted: rgba(253,246,232,0.55);
+    --text-dim: rgba(253,246,232,0.3);
+    --card-bg: rgba(13,27,62,0.45);
+    --card-border: rgba(245,200,66,0.18);
+    --progress-track: rgba(253,246,232,0.1);
+  }
+
+  html, body {
+    height: 100%;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    background: var(--sky-deep);
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+
+  /* ── Sky canvas ── */
+  #sky-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ── Stars ── */
+  .stars {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .star {
+    position: absolute;
+    background: white;
+    border-radius: 50%;
+    animation: twinkle var(--dur, 3s) ease-in-out infinite;
+    animation-delay: var(--delay, 0s);
+    opacity: 0;
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0; }
+    50% { opacity: var(--peak, 0.8); }
+  }
+
+  /* ── Layout ── */
+  .page {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 680px;
+    padding: 0 1.5rem 4rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  /* ── Header ── */
+  header {
+    text-align: center;
+    padding: 4rem 0 2.5rem;
+  }
+  .eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 300;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+  }
+  h1 {
+    font-size: clamp(2.4rem, 7vw, 4rem);
+    font-weight: 300;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+    color: var(--cream);
+  }
+  h1 em {
+    font-style: italic;
+    color: var(--gold);
+  }
+  .subtitle {
+    margin-top: 0.75rem;
+    font-size: 1.1rem;
+    font-weight: 300;
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  /* ── Sun illustration ── */
+  .sun-wrap {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    margin: 1rem 0 2rem;
+    position: relative;
+  }
+  .sun-svg { overflow: visible; }
+
+  @keyframes sun-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes ray-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  .sun-group { animation: sun-float 5s ease-in-out infinite; transform-origin: 100px 72px; }
+  .rays { animation: ray-spin 60s linear infinite; transform-origin: 100px 72px; }
+
+  /* ── Countdown boxes ── */
+  .countdown {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    width: 100%;
+    margin-bottom: 2.5rem;
+  }
+  .unit-card {
+    background: var(--card-bg);
+    border: 0.5px solid var(--card-border);
+    border-radius: 2px;
+    padding: 1.25rem 1rem 1rem;
+    min-width: 90px;
+    flex: 1;
+    max-width: 130px;
+    text-align: center;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    position: relative;
+    overflow: hidden;
+  }
+  .unit-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(245,200,66,0.04) 0%, transparent 100%);
+    pointer-events: none;
+  }
+  .unit-num {
+    font-family: 'DM Mono', monospace;
+    font-size: clamp(2.2rem, 6vw, 3.2rem);
+    font-weight: 300;
+    color: var(--cream);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    display: block;
+  }
+  .unit-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-top: 0.5rem;
+    display: block;
+  }
+  .separator {
+    display: flex;
+    align-items: center;
+    padding-bottom: 1rem;
+    color: var(--text-dim);
+    font-family: 'DM Mono', monospace;
+    font-size: 1.8rem;
+    font-weight: 300;
+  }
+
+  /* ── Divider line ── */
+  .divider {
+    width: 100%;
+    border: none;
+    border-top: 0.5px solid rgba(245,200,66,0.15);
+    margin: 0 0 2.5rem;
+  }
+
+  /* ── Sunset info card ── */
+  .info-card {
+    background: var(--card-bg);
+    border: 0.5px solid var(--card-border);
+    border-radius: 2px;
+    padding: 1.5rem 2rem;
+    width: 100%;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+  }
+  .info-item { text-align: center; }
+  .info-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 0.4rem;
+  }
+  .info-value {
+    font-size: 1.6rem;
+    font-weight: 300;
+    color: var(--cream);
+  }
+  .info-value span {
+    font-size: 1rem;
+    color: var(--text-muted);
+  }
+  .info-accent {
+    color: var(--gold);
+    font-style: italic;
+  }
+  .info-divider {
+    width: 0.5px;
+    height: 50px;
+    background: rgba(245,200,66,0.15);
+  }
+
+  /* ── Progress bar ── */
+  .progress-section {
+    width: 100%;
+    margin-bottom: 2rem;
+  }
+  .progress-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.6rem;
+  }
+  .progress-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .progress-pct {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--gold);
+  }
+  .progress-track {
+    width: 100%;
+    height: 3px;
+    background: var(--progress-track);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--horizon), var(--gold));
+    border-radius: 2px;
+    transition: width 1s linear;
+    position: relative;
+  }
+  .progress-fill::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: -3px;
+    width: 2px;
+    height: 9px;
+    background: var(--gold);
+    border-radius: 1px;
+  }
+  .progress-ticks {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.5rem;
+  }
+  .progress-tick {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+  }
+
+  /* ── Message ── */
+  .fast-message {
+    text-align: center;
+    font-size: 1.15rem;
+    font-style: italic;
+    font-weight: 300;
+    color: var(--text-muted);
+    min-height: 1.8rem;
+    padding: 0 1rem;
+  }
+
+  /* ── Completed state ── */
+  .completed-banner {
+    text-align: center;
+    padding: 2rem;
+    background: linear-gradient(135deg, rgba(232,120,51,0.2), rgba(245,200,66,0.1));
+    border: 0.5px solid rgba(245,200,66,0.4);
+    border-radius: 2px;
+    width: 100%;
+    margin-bottom: 2rem;
+    display: none;
+  }
+  .completed-banner h2 {
+    font-size: 2.5rem;
+    font-weight: 300;
+    color: var(--gold);
+    font-style: italic;
+  }
+  .completed-banner p {
+    margin-top: 0.5rem;
+    color: var(--text-muted);
+    font-size: 1.1rem;
+  }
+
+  /* ── Footer ── */
+  footer {
+    margin-top: auto;
+    padding: 2rem 0 1rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    text-align: center;
+  }
+
+  /* ── Animations ── */
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .fade-up { animation: fade-up 0.8s ease forwards; }
+  .fade-up:nth-child(1) { animation-delay: 0.1s; opacity: 0; }
+  .fade-up:nth-child(2) { animation-delay: 0.25s; opacity: 0; }
+  .fade-up:nth-child(3) { animation-delay: 0.4s; opacity: 0; }
+  .fade-up:nth-child(4) { animation-delay: 0.55s; opacity: 0; }
+  .fade-up:nth-child(5) { animation-delay: 0.7s; opacity: 0; }
+  .fade-up:nth-child(6) { animation-delay: 0.85s; opacity: 0; }
+
+  @media (max-width: 480px) {
+    .info-divider { display: none; }
+    .unit-card { min-width: 70px; padding: 1rem 0.6rem 0.8rem; }
+    .countdown { gap: 0.5rem; }
+    .separator { font-size: 1.4rem; padding-bottom: 0.7rem; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="sky-canvas"></canvas>
+<div class="stars" id="stars"></div>
+
+<div class="page">
+  <header class="fade-up">
+    <p class="eyebrow">Chicago · Tuesday, May 26, 2026</p>
+    <h1>Until the<br><em>evening breaks</em></h1>
+    <p class="subtitle">A fasting companion for the longest hours</p>
+  </header>
+
+  <div class="sun-wrap fade-up">
+    <svg class="sun-svg" width="200" height="130" viewBox="0 0 200 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#f5c842" stop-opacity="0.25"/>
+          <stop offset="100%" stop-color="#f5c842" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="100" cy="100" rx="80" ry="25" fill="url(#glow)" opacity="0.5"/>
+      <g class="sun-group">
+        <g class="rays">
+          <line x1="100" y1="28" x2="100" y2="18" stroke="#f5c842" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+          <line x1="100" y1="126" x2="100" y2="116" stroke="#f5c842" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+          <line x1="148" y1="72" x2="158" y2="72" stroke="#f5c842" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+          <line x1="42" y1="72" x2="52" y2="72" stroke="#f5c842" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+          <line x1="134" y1="38" x2="141" y2="31" stroke="#f5c842" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/>
+          <line x1="59" y1="113" x2="66" y2="106" stroke="#f5c842" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/>
+          <line x1="66" y1="38" x2="59" y2="31" stroke="#f5c842" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/>
+          <line x1="141" y1="113" x2="134" y2="106" stroke="#f5c842" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/>
+        </g>
+        <circle cx="100" cy="72" r="26" fill="#e87833" opacity="0.25"/>
+        <circle cx="100" cy="72" r="20" fill="#f5c842" opacity="0.9"/>
+        <circle cx="100" cy="72" r="16" fill="#fdf6e8" opacity="0.95"/>
+      </g>
+      <rect x="0" y="102" width="200" height="28" fill="#0d1b3e" opacity="0.85"/>
+      <rect x="8" y="78" width="10" height="24" fill="#0d1b3e" opacity="0.9"/>
+      <rect x="24" y="70" width="8" height="32" fill="#0d1b3e" opacity="0.9"/>
+      <rect x="38" y="82" width="12" height="20" fill="#0d1b3e" opacity="0.9"/>
+      <rect x="56" y="62" width="11" height="40" fill="#0d1b3e" opacity="0.9"/>
+      <rect x="74" y="74" width="9" height="28" fill="#0d1b3e" opacity="0.9"/>
+      <rect x="117" y="74" width="9" height="28" fill="#0d1b3e" opacity="0.9"/>
+      <rect x="133" y="62" width="11" height="40" fill="#0d1b3e" opacity="0.9"/>
+      <rect x="150" y="82" width="12" height="20" fill="#0d1b3e" opacity="0.9"/>
+      <rect x="168" y="70" width="8" height="32" fill="#0d1b3e" opacity="0.9"/>
+      <rect x="182" y="78" width="10" height="24" fill="#0d1b3e" opacity="0.9"/>
+    </svg>
+  </div>
+
+  <div class="completed-banner" id="completed-banner">
+    <h2>Sunset has arrived</h2>
+    <p>Break your fast — you made it through the day.</p>
+  </div>
+
+  <div class="countdown fade-up" id="countdown">
+    <div class="unit-card">
+      <span class="unit-num" id="h">00</span>
+      <span class="unit-label">hours</span>
+    </div>
+    <div class="separator">:</div>
+    <div class="unit-card">
+      <span class="unit-num" id="m">00</span>
+      <span class="unit-label">minutes</span>
+    </div>
+    <div class="separator">:</div>
+    <div class="unit-card">
+      <span class="unit-num" id="s">00</span>
+      <span class="unit-label">seconds</span>
+    </div>
+  </div>
+
+  <hr class="divider fade-up">
+
+  <div class="info-card fade-up">
+    <div class="info-item">
+      <p class="info-label">Sunset</p>
+      <p class="info-value info-accent">8:14 <span>PM CDT</span></p>
+    </div>
+    <div class="info-divider"></div>
+    <div class="info-item">
+      <p class="info-label">City</p>
+      <p class="info-value">Chicago <span>IL</span></p>
+    </div>
+    <div class="info-divider"></div>
+    <div class="info-item">
+      <p class="info-label">Day length</p>
+      <p class="info-value">14 <span>h</span> 53 <span>m</span></p>
+    </div>
+  </div>
+
+  <div class="progress-section fade-up">
+    <div class="progress-header">
+      <span class="progress-label">Day progress</span>
+      <span class="progress-pct" id="pct">0%</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="bar" style="width:0%"></div>
+    </div>
+    <div class="progress-ticks">
+      <span class="progress-tick">Dawn 5:21 AM</span>
+      <span class="progress-tick">Solar noon 12:47 PM</span>
+      <span class="progress-tick">Sunset 8:14 PM</span>
+    </div>
+  </div>
+
+  <p class="fast-message fade-up" id="msg"></p>
+
+  <footer class="fade-up">Chicago · Sunset 8:14 PM CDT · May 26 2026</footer>
+</div>
+
+<script>
+(function() {
+  const SUNSET_HOUR = 20, SUNSET_MIN = 14;
+  const DAWN_HOUR = 5, DAWN_MIN = 21;
+
+  const pad = n => String(n).padStart(2,'0');
+
+  function sunsetToday() {
+    const n = new Date();
+    return new Date(n.getFullYear(), n.getMonth(), n.getDate(), SUNSET_HOUR, SUNSET_MIN, 0);
+  }
+  function dawnToday() {
+    const n = new Date();
+    return new Date(n.getFullYear(), n.getMonth(), n.getDate(), DAWN_HOUR, DAWN_MIN, 0);
+  }
+
+  const messages = [
+    "The sun moves, the hours pass. You are steadfast.",
+    "Patience is itself a form of prayer.",
+    "The body fasts, the spirit deepens.",
+    "Chicago's sky will burn gold for you tonight.",
+    "Every hour closer is a small victory won.",
+    "Rest in the knowledge that evening is coming.",
+    "The hardest hours are already behind you.",
+    "A quiet strength grows in the waiting."
+  ];
+
+  function tick() {
+    const now = new Date();
+    const sunset = sunsetToday();
+    const dawn = dawnToday();
+    const diff = sunset - now;
+
+    const hEl = document.getElementById('h');
+    const mEl = document.getElementById('m');
+    const sEl = document.getElementById('s');
+    const bar = document.getElementById('bar');
+    const pct = document.getElementById('pct');
+    const msg = document.getElementById('msg');
+    const completed = document.getElementById('completed-banner');
+    const countdown = document.getElementById('countdown');
+
+    if (diff <= 0) {
+      completed.style.display = 'block';
+      countdown.style.display = 'none';
+      bar.style.width = '100%';
+      pct.textContent = '100%';
+      msg.textContent = '';
+      return;
+    }
+
+    const totalSec = diff / 1000;
+    const h = Math.floor(totalSec / 3600);
+    const min = Math.floor((totalSec % 3600) / 60);
+    const sec = Math.floor(totalSec % 60);
+
+    hEl.textContent = pad(h);
+    mEl.textContent = pad(min);
+    sEl.textContent = pad(sec);
+
+    const totalDay = sunset - dawn;
+    const elapsed = now - dawn;
+    const progress = Math.min(100, Math.max(0, (elapsed / totalDay) * 100));
+    bar.style.width = progress.toFixed(2) + '%';
+    pct.textContent = progress.toFixed(1) + '%';
+
+    const idx = Math.floor(now.getMinutes() / 8) % messages.length;
+    msg.textContent = messages[idx];
+
+    updateSky(progress);
+  }
+
+  function updateSky(pct) {
+    const canvas = document.getElementById('sky-canvas');
+    const ctx = canvas.getContext('2d');
+    const W = window.innerWidth, H = window.innerHeight;
+    canvas.width = W; canvas.height = H;
+
+    const t = Math.min(1, pct / 100);
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+
+    if (t < 0.5) {
+      const p = t / 0.5;
+      grad.addColorStop(0, lerpColor('#0a1628','#1a2c50', p));
+      grad.addColorStop(0.5, lerpColor('#1a2c50','#6b3a2a', p));
+      grad.addColorStop(1, lerpColor('#2a3d6b','#c9501f', p));
+    } else {
+      const p = (t - 0.5) / 0.5;
+      grad.addColorStop(0, lerpColor('#1a2c50','#0d1b3e', p));
+      grad.addColorStop(0.4, lerpColor('#6b3a2a','#c9501f', p));
+      grad.addColorStop(0.75, lerpColor('#c9501f','#e87833', p));
+      grad.addColorStop(1, lerpColor('#e87833','#f5c842', p));
+    }
+
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function lerpColor(a, b, t) {
+    const ah = a.replace('#',''), bh = b.replace('#','');
+    const ar = parseInt(ah.slice(0,2),16), ag = parseInt(ah.slice(2,4),16), ab2 = parseInt(ah.slice(4,6),16);
+    const br = parseInt(bh.slice(0,2),16), bg = parseInt(bh.slice(2,4),16), bb = parseInt(bh.slice(4,6),16);
+    const rr = Math.round(ar + (br-ar)*t);
+    const rg = Math.round(ag + (bg-ag)*t);
+    const rb = Math.round(ab2 + (bb-ab2)*t);
+    return `rgb(${rr},${rg},${rb})`;
+  }
+
+  function makeStars() {
+    const container = document.getElementById('stars');
+    for (let i = 0; i < 80; i++) {
+      const star = document.createElement('div');
+      star.className = 'star';
+      const size = Math.random() * 1.8 + 0.5;
+      star.style.cssText = `
+        width:${size}px; height:${size}px;
+        left:${Math.random()*100}%;
+        top:${Math.random()*60}%;
+        --dur:${2 + Math.random()*4}s;
+        --delay:${Math.random()*5}s;
+        --peak:${0.3 + Math.random()*0.6};
+      `;
+      container.appendChild(star);
+    }
+  }
+
+  window.addEventListener('resize', () => {
+    const now = new Date();
+    const sunset = sunsetToday();
+    const dawn = dawnToday();
+    const totalDay = sunset - dawn;
+    const elapsed = now - dawn;
+    const p = Math.min(100, Math.max(0, (elapsed / totalDay) * 100));
+    updateSky(p);
+  });
+
+  makeStars();
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>
